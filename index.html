@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>PairChat</title><link rel="manifest" href="manifest.json">
+<style>
+body{margin:0;height:100dvh;display:flex;flex-direction:column;font:16px system-ui,sans-serif;background:#eef1f7;color:#172033}
+header{background:#27377a;color:#fff;padding:12px}
+#pair{padding:12px;text-align:center;overflow:auto}#qr img,#qr canvas{margin:8px auto}
+#log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+p{margin:0;padding:8px 12px;border-radius:14px;background:#fff;max-width:80%;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
+p.me{align-self:flex-end;background:#cdd8ff}
+.row{display:flex;gap:6px;padding:8px;justify-content:center}
+input{font:inherit;padding:10px;border:1px solid #99a;border-radius:8px;min-width:0;flex:1}
+button{font:inherit;border:0;border-radius:8px;padding:10px 16px;background:#27377a;color:#fff}
+</style></head><body>
+<header><span id="status">Connecting…</span> <button id="forget" hidden>Unpair</button></header>
+<div id="pair">Your code: <b id="mine">…</b><div id="qr"></div>Your friend can scan this, or type your code.
+<div class="row"><input id="code" placeholder="Friend’s code" autocapitalize="off"><button id="join">Connect</button></div></div>
+<div id="log"></div>
+<div class="row"><input id="text" placeholder="Message"><button id="send">Send</button></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $=i=>document.getElementById(i),say=s=>$('status').textContent=s;
+let id,conn;try{id=localStorage.getItem('pc')}catch(e){}
+if(!id){id='pc-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'abcdefghjkmnpqrstuvwxyz23456789'[n%31]).join('');try{localStorage.setItem('pc',id)}catch(e){}}
+const peer=new Peer(id);
+let friend;try{friend=localStorage.getItem('pf')}catch(e){}
+function keep(f){friend=f;try{f?localStorage.setItem('pf',f):localStorage.removeItem('pf')}catch(e){}$('forget').hidden=!f;$('pair').hidden=!!f}
+function add(t,me){const p=document.createElement('p');p.textContent=t;if(me)p.className='me';$('log').append(p);p.scrollIntoView()}
+function use(c){conn=c;
+c.on('open',()=>{say('Connected to '+c.peer);keep(c.peer)});
+c.on('data',d=>add(String(d).slice(0,2000)));
+c.on('close',()=>{if(conn!==c)return;conn=null;say('Friend is offline')})}
+function join(f){f=f.trim().toLowerCase();if(!f||f==id)return;say('Connecting to friend…');if(conn)conn.close();use(peer.connect(f,{reliable:true}))}
+peer.on('open',()=>{say('Ready');$('mine').textContent=id;new QRCode($('qr'),{text:location.href.split('#')[0]+'#'+id,width:180,height:180});keep(friend);if(friend)redial();else if(location.hash)join(location.hash.slice(1))});
+peer.on('connection',c=>{if(c.peer===friend){if(conn)conn.close();return use(c)}if(friend||!confirm('Chat with '+c.peer+'?'))return c.on('open',()=>c.close());use(c)});
+peer.on('error',e=>say(e.type=='peer-unavailable'?'Friend not found. Ask them to open the app.':'Connection problem. Reload and try again.'));
+peer.on('disconnected',()=>peer.reconnect());
+function redial(){if(friend&&peer.open&&!(conn&&conn.open)&&id<friend)join(friend);else if(friend&&!(conn&&conn.open))say('Waiting for friend…')}
+setInterval(redial,10000);
+$('forget').onclick=()=>{if(!confirm('Unpair from this friend?'))return;keep(null);if(conn)conn.close();conn=null;say('Ready')};
+$('join').onclick=()=>join($('code').value);
+function send(){const t=$('text').value.trim();if(!t)return;if(!conn||!conn.open)return say('Not connected yet');conn.send(t);add(t,true);$('text').value=''}
+$('send').onclick=send;$('text').onkeydown=e=>{if(e.key=='Enter')send()};
+</script></body></html>
