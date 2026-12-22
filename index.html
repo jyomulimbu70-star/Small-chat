@@ -4,43 +4,81 @@
 <title>PairChat</title><link rel="manifest" href="manifest.json">
 <style>
 body{margin:0;height:100dvh;display:flex;flex-direction:column;font:16px system-ui,sans-serif;background:#eef1f7;color:#172033}
-header{background:#27377a;color:#fff;padding:12px}
-#pair{padding:12px;text-align:center;overflow:auto}#qr img,#qr canvas{margin:8px auto}
-#log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
-p{margin:0;padding:8px 12px;border-radius:14px;background:#fff;max-width:80%;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
-p.me{align-self:flex-end;background:#cdd8ff}
-.row{display:flex;gap:6px;padding:8px;justify-content:center}
-input{font:inherit;padding:10px;border:1px solid #99a;border-radius:8px;min-width:0;flex:1}
-button{font:inherit;border:0;border-radius:8px;padding:10px 16px;background:#27377a;color:#fff}
+[hidden]{display:none!important}
+header,.row{display:flex;gap:8px;padding:8px;align-items:center}header{background:#27377a;color:#fff}
+header span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+button{font:inherit;border:0;border-radius:8px;padding:8px 12px;background:#27377a;color:#fff}header button{background:#ffffff26}
+input{font:inherit;padding:10px;border:1px solid #99a;border-radius:8px;flex:1;min-width:0}
+img{width:44px;height:44px;border-radius:50%;object-fit:cover;background:#fff}
+#home,#log{flex:1;overflow:auto;padding:8px}#log{display:flex;flex-direction:column;gap:6px}
+.friend{display:flex;gap:10px;align-items:center;width:100%;background:#fff;color:inherit;margin-bottom:6px;text-align:left}
+#qr{display:flex;justify-content:center;margin:8px}
+p{margin:0;padding:8px 12px;border-radius:14px;background:#fff;max-width:80%;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}p.me{align-self:flex-end;background:#cdd8ff}
+#grid{display:grid;grid-template-columns:repeat(8,1fr);height:180px;overflow:auto}#grid button,#em{background:none;color:inherit;padding:4px;font-size:22px}
+#cats{display:flex;flex-shrink:0;overflow:auto;gap:4px}
 </style></head><body>
-<header><span id="status">Connecting…</span> <button id="forget" hidden>Unpair</button></header>
-<div id="pair">Your code: <b id="mine">…</b><div id="qr"></div>Your friend can scan this, or type your code.
-<div class="row"><input id="code" placeholder="Friend’s code" autocapitalize="off"><button id="join">Connect</button></div></div>
-<div id="log"></div>
-<div class="row"><input id="text" placeholder="Message"><button id="send">Send</button></div>
+<header><button id="back" hidden aria-label="Back">‹</button><img id="pic" alt="Profile picture"><span id="title">Connecting…</span><button id="ren" hidden>Rename</button><button id="del" hidden>Unpair</button></header>
+<input type="file" id="file" accept="image/*" hidden>
+<div id="home"><div id="list"></div><p>Tap your picture to change it. Add a friend by letting them scan this, or type their code.</p><div id="qr"></div><div style="text-align:center">Your code: <b id="mine">…</b></div><div class="row"><input id="code" placeholder="Friend’s code" autocapitalize="off"><button id="add">Add</button></div></div>
+<div id="log" hidden></div>
+<div id="bar" hidden><div id="cats"></div><div id="grid" hidden></div><div class="row"><button id="em" aria-label="Emoji">😀</button><input id="text" placeholder="Message"><button id="send">Send</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
-const $=i=>document.getElementById(i),say=s=>$('status').textContent=s;
-let id,conn;try{id=localStorage.getItem('pc')}catch(e){}
+const $=i=>document.getElementById(i);
+// file names in the pfp folder
+const PICS=["08763f70db004b42a5a95e707477bb22~tplv-dhq7zx4c1p-video2sticker-mid.webp", "100-girlfriends-100-kanojo.gif", "1fc41fc07cdd4be2bf4d1b224cee8d87~tplv-dhq7zx4c1p-aimoji.webp", "200.jpg", "29fab9b3df3f458bab810603337a819a~tplv-dhq7zx4c1p-video2sticker-mid.webp", "2ce03f2149d44da9a63c3dcc32f29dfa~tplv-dhq7zx4c1p-video2sticker-mid.webp", "4992ffe39918222e98aa80e9994f4102.webp", "52f861ca745429e6ebfd82a93b225275.webp", "5598b9379c674f308d4bbed4c4c13b63~tplv-dhq7zx4c1p-aimoji.webp", "567099dc349c416cb23a0adf5dcef50d~tplv-dhq7zx4c1p-aimoji.webp", "6c63d58573f0474e9afec02a19294a8f~tplv-dhq7zx4c1p-video2sticker-mid.webp", "7819241382823352574.webp", "788296807d4648fc8b2c3aacbc9c45fe~tplv-dhq7zx4c1p-aimoji.webp", "809632831_18030129944853456_2993016742238173673_n.png", "825324840_18075105647727496_1752217592021404470_n.png", "964b23a0bb76b62edc5972656ee3a9f2 (1).webp", "964b23a0bb76b62edc5972656ee3a9f2.webp", "Screenshot 2026-11-02 190939.png", "Screenshot 2026-11-02 191047.png", "a00ded190a5e462594f9f9adeac040fb~tplv-dhq7zx4c1p-full.webp", "a62fb2f7966343c59fa160a9bd257b87~tplv-dhq7zx4c1p-aimoji.webp", "anime-100-kanojo (1).gif", "anime-100-kanojo.gif", "anime-anime-girl.gif", "anime-girl.gif", "anime-kubo-san.gif", "anime-lazy.gif", "anime-surprise.gif", "anime-the-ramparts-of-ice (1).gif", "anime-the-ramparts-of-ice.gif", "anime-tongue.gif", "b5a1af0631e949c095b6f768e344a15a~tplv-dhq7zx4c1p-aimoji.webp", "blue-box-ao-no-hako.gif", "bunny-throwing-ears.gif", "ce1d2a6fc7d6493da955c22e16200a2d~tplv-dhq7zx4c1p-aimoji.webp", "cover2.jpg", "cute-honey-senpai.gif", "d0dc3d75f8674f1fa8b4f5594f0b48fd~tplv-dhq7zx4c1p-full.webp", "eb9bcc6ac6184ba6ae367c4e9a6f1566~tplv-dhq7zx4c1p-video2sticker-mid.webp", "ee4350a9da3f4ddcb6183bcfd21c2abf~tplv-dhq7zx4c1p-aimoji.webp", "espeon-bemus-espeon.gif", "f2018c57cd5143ff84ee157310049b5c~tplv-dhq7zx4c1p-video2sticker-mid.webp", "ff3a14705de94eba9854d54f122a6917~tplv-dhq7zx4c1p-full.webp", "frieren-crying.jpg", "frieren-headpat.gif", "giphy (1).gif", "giphy (2).gif", "giphy (3).gif", "giphy.gif", "good-night-good.gif", "hamster-hamster-meme.gif", "i-sleep-now-cat-cat-slee.gif", "joybaiting.gif", "kimi-no-koto-ga-daidaidaidaidai-suki-na-100-nin-no-kanojo-kimi-no-koto-ga-daidaidaidaidai-suki-na-hyaku-nin-no-kanojo.gif", "love-drooling.gif", "mafumafu-manun-chan.gif", "naddy-sensei-naddy.gif", "naddy-sensei-the-100-girlfriends-who-really-really-really-really-really-love-you (1).gif", "naddy-sensei-the-100-girlfriends-who-really-really-really-really-really-love-you (2).gif", "naddy-sensei-the-100-girlfriends-who-really-really-really-really-really-love-you.gif", "pat-pat.gif", "ryo-ryo-beg.gif", "ryo-yamada-bocchi-the-rock.gif", "ryo-yamada-ryo.gif", "shirayuki-zen-wistaria.gif", "skai-skai-plead.gif", "talking-angela.gif", "the-apothecary.gif", "vash-the-stampede-trigun.gif", "vtuber-nuwa-ceres.gif"].map(n=>'pfp/'+encodeURIComponent(n));
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let id;try{id=localStorage.getItem('pc')}catch(e){}
 if(!id){id='pc-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'abcdefghjkmnpqrstuvwxyz23456789'[n%31]).join('');try{localStorage.setItem('pc',id)}catch(e){}}
+const friends=load('friends',{}),conns={},declined=new Set,asked=new Set;let me=load('me',''),cur=null;
+try{const old=localStorage.getItem('pf');if(old){friends[old]={name:old.slice(-4)};localStorage.removeItem('pf');save('friends',friends)}}catch(e){}
+function gem(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;
+const m=['M16 24h.1M32 24h.1M18 30q6 7 12 0','M16 24h.1M28 24h7M18 30q6 7 12 0','M13 24h7M28 24h7M21 33h6','M16 23h.1M32 23h.1M21 33q3-6 6 0q-3 6-6 0'][h%4];
+return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="#fff"/><path d="M12 8h24l9 12-21 24L3 20z" fill="hsl(${h%360},70%,75%)"/><path d="${m}" fill="none" stroke="#172033" stroke-width="2.5" stroke-linecap="round"/></svg>`)}
+const okPic=p=>typeof p=='string'&&(PICS.includes(p)||p.startsWith('data:image/jpeg;base64,')&&p.length<40000);
+const open=f=>conns[f]&&conns[f].open;
+const hello=()=>({type:'hi',pic:me});
+function render(){const f=cur&&friends[cur];if(!f)cur=null;
+$('home').hidden=!!cur;$('log').hidden=$('bar').hidden=$('back').hidden=$('ren').hidden=$('del').hidden=!cur;
+$('pic').src=cur?(f.pic||gem(cur)):(me||gem(id));
+$('title').textContent=cur?f.name+(open(cur)?' • online':' • offline'):peer.open?'PairChat':'Connecting…';
+$('list').replaceChildren(...Object.entries(friends).map(([k,v])=>{const b=document.createElement('button'),i=new Image();b.className='friend';i.src=v.pic||gem(k);i.alt='';b.append(i,v.name+(open(k)?' • online':'')+(v.new?' • new message':''));b.onclick=()=>{cur=k;v.new=false;save('friends',friends);render()};return b}));
+if(cur){$('log').replaceChildren(...load('log-'+cur,[]).map(([t,mine])=>{const p=document.createElement('p');p.textContent=t;if(mine)p.className='me';return p}));$('log').scrollTop=1e9}}
+function record(f,t,mine){const l=load('log-'+f,[]);l.push([t,mine]);save('log-'+f,l.slice(-100))}
 const peer=new Peer(id);
-let friend;try{friend=localStorage.getItem('pf')}catch(e){}
-function keep(f){friend=f;try{f?localStorage.setItem('pf',f):localStorage.removeItem('pf')}catch(e){}$('forget').hidden=!f;$('pair').hidden=!!f}
-function add(t,me){const p=document.createElement('p');p.textContent=t;if(me)p.className='me';$('log').append(p);p.scrollIntoView()}
-function use(c){conn=c;
-c.on('open',()=>{say('Connected to '+c.peer);keep(c.peer)});
-c.on('data',d=>add(String(d).slice(0,2000)));
-c.on('close',()=>{if(conn!==c)return;conn=null;say('Friend is offline')})}
-function join(f){f=f.trim().toLowerCase();if(!f||f==id)return;say('Connecting to friend…');if(conn)conn.close();use(peer.connect(f,{reliable:true}))}
-peer.on('open',()=>{say('Ready');$('mine').textContent=id;new QRCode($('qr'),{text:location.href.split('#')[0]+'#'+id,width:180,height:180});keep(friend);if(friend)redial();else if(location.hash)join(location.hash.slice(1))});
-peer.on('connection',c=>{if(c.peer===friend){if(conn)conn.close();return use(c)}if(friend||!confirm('Chat with '+c.peer+'?'))return c.on('open',()=>c.close());use(c)});
-peer.on('error',e=>say(e.type=='peer-unavailable'?'Friend not found. Ask them to open the app.':'Connection problem. Reload and try again.'));
+function use(c){const f=c.peer;if(conns[f])conns[f].close();conns[f]=c;
+c.on('open',()=>{c.send(hello());render()});
+c.on('data',d=>{if(conns[f]!==c||!d)return;
+if(d.type=='hi'){friends[f]=friends[f]||{name:f.slice(-4)};friends[f].pic=okPic(d.pic)?d.pic:''}
+else if(d.type=='msg'&&friends[f]){record(f,String(d.text).slice(0,2000),0);if(cur!==f)friends[f].new=true}
+save('friends',friends);render()});
+c.on('close',()=>{if(conns[f]===c){delete conns[f];render()}})}
+const dial=f=>use(peer.connect(f,{reliable:true,serialization:'json'}));
+function add(f){f=f.trim().toLowerCase();if(!f||f==id)return;declined.delete(f);asked.add(f);$('title').textContent='Connecting to friend…';dial(f)}
+peer.on('open',()=>{$('mine').textContent=id;new QRCode($('qr'),{text:location.href.split('#')[0]+'#'+id,width:160,height:160});const h=location.hash.slice(1);history.replaceState(null,'',location.pathname);render();if(h&&!friends[h])add(h);retry()});
+peer.on('connection',c=>{const f=c.peer;if(!friends[f]&&!asked.has(f)){if(declined.has(f)||!confirm('Chat with '+f+'?')){declined.add(f);return c.on('open',()=>c.close())}}use(c)});
+peer.on('error',e=>{if(e.type!='peer-unavailable')$('title').textContent='Connection problem. Reload.'});
 peer.on('disconnected',()=>peer.reconnect());
-function redial(){if(friend&&peer.open&&!(conn&&conn.open)&&id<friend)join(friend);else if(friend&&!(conn&&conn.open))say('Waiting for friend…')}
-setInterval(redial,10000);
-$('forget').onclick=()=>{if(!confirm('Unpair from this friend?'))return;keep(null);if(conn)conn.close();conn=null;say('Ready')};
-$('join').onclick=()=>join($('code').value);
-function send(){const t=$('text').value.trim();if(!t)return;if(!conn||!conn.open)return say('Not connected yet');conn.send(t);add(t,true);$('text').value=''}
+function retry(){if(peer.open)for(const f in friends)if(!open(f)&&id<f)dial(f)}
+setInterval(retry,10000);
+function send(){const t=$('text').value.trim();if(!t||!cur)return;if(!open(cur))return alert('Your friend is offline. Try again when they’re online.');conns[cur].send({type:'msg',text:t.slice(0,2000)});record(cur,t.slice(0,2000),1);$('text').value='';render()}
 $('send').onclick=send;$('text').onkeydown=e=>{if(e.key=='Enter')send()};
+$('add').onclick=()=>add($('code').value);
+$('back').onclick=()=>{cur=null;render()};
+$('ren').onclick=()=>{const n=prompt('Name for this friend',friends[cur].name);if(n&&n.trim()){friends[cur].name=n.trim().slice(0,30);save('friends',friends);render()}};
+$('del').onclick=()=>{if(!confirm('Unpair and delete this chat?'))return;const f=cur;delete friends[f];asked.delete(f);declined.add(f);save('friends',friends);try{localStorage.removeItem('log-'+f)}catch(e){}if(conns[f])conns[f].close();cur=null;render()};
+$('pic').onclick=()=>{if(!cur)$('file').click()};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f),s=Math.min(b.width,b.height),c=document.createElement('canvas');c.width=c.height=96;c.getContext('2d').drawImage(b,(b.width-s)/2,(b.height-s)/2,s,s,0,0,96,96);me=c.toDataURL('image/jpeg',.8);save('me',me);for(const k in conns)if(open(k)&&friends[k])conns[k].send(hello());render()}catch(x){alert('That picture couldn’t be opened.')}};
+const C={'😀':[[0x1F600,0x1F64F],[0x1F910,0x1F92F],[0x1F970,0x1F97A]],'👋':[[0x1F440,0x1F4AA],[0x1F9D0,0x1F9DF]],'🐶':[[0x1F300,0x1F344],[0x1F400,0x1F43F],[0x1F980,0x1F9AE]],'🍕':[[0x1F345,0x1F37F],[0x1F950,0x1F96F]],'⚽':[[0x1F380,0x1F3FA]],'🚗':[[0x1F680,0x1F6C5]],'💡':[[0x1F4AB,0x1F53D]],'✨':[[0x2600,0x27BF]]};
+function show(k){const a=[];for(const[s,e]of C[k])for(let n=s;n<=e;n++){const ch=String.fromCodePoint(n);if(/\p{Emoji_Presentation}/u.test(ch))a.push(ch)}
+$('grid').hidden=false;$('grid').replaceChildren(...a.map(ch=>{const b=document.createElement('button');b.textContent=ch;b.onclick=()=>$('text').value+=ch;return b}))}
+for(const k in C){const b=document.createElement('button');b.textContent=k;b.onclick=()=>show(k);$('cats').append(b)}
+$('cats').hidden=true;
+$('em').onclick=()=>{const on=$('cats').hidden;$('cats').hidden=!on;if(on)show('😀');else $('grid').hidden=true};
+// random picture each time the app opens
+if(PICS.length){me=PICS[Math.floor(Math.random()*PICS.length)];save('me',me);
+const t=new Image();t.onerror=()=>alert('Picture not found: '+decodeURIComponent(me)+'. Check that the pfp folder is uploaded next to index.html.');t.src=me}
+render();
 </script></body></html>
