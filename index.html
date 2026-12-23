@@ -38,6 +38,8 @@ let id;try{id=localStorage.getItem('pc')}catch(e){}
 if(!id){id='pc-'+Array.from(crypto.getRandomValues(new Uint8Array(8)),n=>'abcdefghjkmnpqrstuvwxyz23456789'[n%31]).join('');try{localStorage.setItem('pc',id)}catch(e){}}
 const friends=load('friends',{}),conns={},declined=new Set,asked=new Set;let me=load('me',''),cur=null;
 try{const old=localStorage.getItem('pf');if(old){friends[old]={name:old.slice(-4)};localStorage.removeItem('pf');save('friends',friends)}}catch(e){}
+// a picture from the pfp folder, always the same one for the same code
+const face=k=>PICS[[...k].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,0)%PICS.length];
 function gem(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;
 const m=['M16 24h.1M32 24h.1M18 30q6 7 12 0','M16 24h.1M28 24h7M18 30q6 7 12 0','M13 24h7M28 24h7M21 33h6','M16 23h.1M32 23h.1M21 33q3-6 6 0q-3 6-6 0'][h%4];
 return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="#fff"/><path d="M12 8h24l9 12-21 24L3 20z" fill="hsl(${h%360},70%,75%)"/><path d="${m}" fill="none" stroke="#172033" stroke-width="2.5" stroke-linecap="round"/></svg>`)}
@@ -46,9 +48,9 @@ const open=f=>conns[f]&&conns[f].open;
 const hello=()=>({type:'hi',pic:me});
 function render(){const f=cur&&friends[cur];if(!f)cur=null;
 $('home').hidden=!!cur;$('log').hidden=$('bar').hidden=$('back').hidden=$('ren').hidden=$('del').hidden=!cur;
-$('pic').src=cur?(f.pic||gem(cur)):(me||gem(id));
+$('pic').src=cur?(f.pic||face(cur)):(me||gem(id));
 $('title').textContent=cur?f.name+(open(cur)?' • online':' • offline'):peer.open?'PairChat':'Connecting…';
-$('list').replaceChildren(...Object.entries(friends).map(([k,v])=>{const b=document.createElement('button'),i=new Image();b.className='friend';i.src=v.pic||gem(k);i.alt='';b.append(i,v.name+(open(k)?' • online':'')+(v.new?' • new message':''));b.onclick=()=>{cur=k;v.new=false;save('friends',friends);render()};return b}));
+$('list').replaceChildren(...Object.entries(friends).map(([k,v])=>{const b=document.createElement('button'),i=new Image();b.className='friend';i.src=v.pic||face(k);i.alt='';b.append(i,v.name+(open(k)?' • online':'')+(v.new?' • new message':''));b.onclick=()=>{cur=k;v.new=false;save('friends',friends);render()};return b}));
 if(cur){$('log').replaceChildren(...load('log-'+cur,[]).concat(load('cloud-'+cur,[])).map(([t,mine])=>{const p=document.createElement('p');p.textContent=t;if(mine)p.className='me';return p}));$('log').scrollTop=1e9}}
 function record(f,t,mine){const l=load('log-'+f,[]);l.push([t,mine]);save('log-'+f,l.slice(-100))}
 const peer=new Peer(id);
