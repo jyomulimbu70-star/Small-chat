@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
-<title>PairChat</title><link rel="manifest" href="manifest.json">
+<title>PairChat</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <style>
 body{margin:0;height:100dvh;display:flex;flex-direction:column;font:16px system-ui,sans-serif;background:#eef1f7;color:#172033}
 [hidden]{display:none!important}
@@ -17,7 +17,7 @@ p{margin:0;padding:8px 12px;border-radius:14px;background:#fff;max-width:80%;ali
 #grid{display:grid;grid-template-columns:repeat(8,1fr);height:180px;overflow:auto}#grid button,#em{background:none;color:inherit;padding:4px;font-size:22px}
 #cats{display:flex;flex-shrink:0;overflow:auto;gap:4px}
 </style></head><body>
-<header><button id="back" hidden aria-label="Back">‹</button><img id="pic" alt="Profile picture"><span id="title">Connecting…</span><button id="ren" hidden>Rename</button><button id="del" hidden>Unpair</button></header>
+<header><button id="back" hidden aria-label="Back">‹</button><img id="pic" alt="Profile picture"><span id="title">Connecting…</span><button id="bell" hidden>🔔 Turn on</button><button id="ren" hidden>Rename</button><button id="del" hidden>Unpair</button></header>
 <input type="file" id="file" accept="image/*" hidden>
 <div id="home"><div id="list"></div><p>Tap your picture to change it. Add a friend by letting them scan this, or type their code.</p><div id="qr"></div><div style="text-align:center">Your code: <b id="mine">…</b></div><div class="row"><input id="code" placeholder="Friend’s code" autocapitalize="off"><button id="add">Add</button></div></div>
 <div id="log" hidden></div>
@@ -76,13 +76,20 @@ peer.on('error',e=>{if(e.type!='peer-unavailable')$('title').textContent='Connec
 peer.on('disconnected',()=>peer.reconnect());
 function retry(){if(peer.open)for(const f in friends)if(!open(f)&&id<f)dial(f)}
 setInterval(retry,10000);
+// notifications
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const canAsk=()=>'Notification' in window&&Notification.permission==='default';
+$('bell').hidden=!canAsk();
+$('bell').onclick=()=>Notification.requestPermission().then(()=>$('bell').hidden=!canAsk());
+function notify(f,text){if(!('Notification' in window)||Notification.permission!=='granted'||!navigator.serviceWorker)return;
+navigator.serviceWorker.ready.then(r=>r.showNotification(friends[f]?friends[f].name:'PairChat',{body:String(text).slice(0,120),tag:f,renotify:true,icon:'icon-192.png'}))}
 // saved messages (Firebase)
 let db=null;const watching={};
 const chat=f=>'chats/'+[id,f].sort().join('_');
 function deliver(m){db.ref(chat(m.f)+'/'+m.key).set({from:id,text:m.text}).then(()=>save('outbox',load('outbox',[]).filter(o=>o.key!==m.key))).catch(e=>alert('Message not saved: '+e.message))}
 function watch(f){if(!db||watching[f])return;const r=watching[f]=db.ref(chat(f)).limitToLast(100);
 r.on('value',snap=>{if(!friends[f])return;const list=[];let last='';snap.forEach(m=>{const d=m.val();list.push([d.text,d.from===id?1:0]);if(d.from!==id)last=m.key});
-save('cloud-'+f,list);if(last>load('seen-'+f,'')){save('seen-'+f,last);if(cur!==f){friends[f].new=true;save('friends',friends)}}render()},e=>alert('Cannot read messages: '+e.message))}
+save('cloud-'+f,list);if(last>load('seen-'+f,'')){save('seen-'+f,last);if(document.hidden||cur!==f)notify(f,list.filter(m=>!m[1]).pop()[0]);if(cur!==f){friends[f].new=true;save('friends',friends)}}render()},e=>alert('Cannot read messages: '+e.message))}
 if(window.firebase&&window.firebaseConfig&&firebaseConfig.databaseURL){firebase.initializeApp(firebaseConfig);
 firebase.auth().signInAnonymously().then(()=>{db=firebase.database();listen();Object.keys(friends).forEach(invite);load('outbox',[]).forEach(deliver);Object.keys(friends).forEach(watch)}).catch(e=>alert('Firebase sign-in failed: '+e.message))}
 setInterval(()=>Object.keys(friends).forEach(watch),3000);
