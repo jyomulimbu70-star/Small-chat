@@ -60,7 +60,16 @@ else if(d.type=='msg'&&friends[f]){record(f,String(d.text).slice(0,2000),0);if(c
 save('friends',friends);render()});
 c.on('close',()=>{if(conns[f]===c){delete conns[f];render()}})}
 const dial=f=>use(peer.connect(f,{reliable:true,serialization:'json'}));
-function add(f){f=f.trim().toLowerCase();if(!f||f==id)return;declined.delete(f);asked.add(f);$('title').textContent='Connecting to friend…';dial(f)}
+function add(f){f=f.trim().toLowerCase();if(!f||f==id)return;
+if(!/^pc-[a-z0-9]{8}$/.test(f))return alert('That code doesn\u2019t look right. It should be pc- followed by 8 characters.');
+declined.delete(f);asked.add(f);friends[f]=friends[f]||{name:f.slice(-4),pic:''};friends[f].inv=1;save('friends',friends);
+cur=f;$('code').value='';render();invite(f);if(peer.open&&!open(f))dial(f)}
+// pairing through Firebase, so it works without a direct connection
+function invite(f){if(!db||!friends[f]||!friends[f].inv)return;
+db.ref('invites/'+f+'/'+id).set(true).then(()=>{if(friends[f]){delete friends[f].inv;save('friends',friends)}}).catch(e=>{if(friends[f])delete friends[f].inv;alert('Could not send the invite: '+e.message)})}
+function listen(){db.ref('invites/'+id).on('child_added',s=>{const f=s.key;s.ref.remove();if(friends[f])return;
+if(!asked.has(f)&&!confirm('Chat with '+f+'?')){declined.add(f);return}
+friends[f]={name:f.slice(-4),pic:''};save('friends',friends);watch(f);render()},e=>alert('Cannot read invites: '+e.message))}
 peer.on('open',()=>{$('mine').textContent=id;new QRCode($('qr'),{text:location.href.split('#')[0]+'#'+id,width:160,height:160});const h=location.hash.slice(1);history.replaceState(null,'',location.pathname);render();if(h&&!friends[h])add(h);retry()});
 peer.on('connection',c=>{const f=c.peer;if(!friends[f]&&!asked.has(f)){if(declined.has(f)||!confirm('Chat with '+f+'?')){declined.add(f);return c.on('open',()=>c.close())}}use(c)});
 peer.on('error',e=>{if(e.type!='peer-unavailable')$('title').textContent='Connection problem. Reload.'});
@@ -75,7 +84,7 @@ function watch(f){if(!db||watching[f])return;const r=watching[f]=db.ref(chat(f))
 r.on('value',snap=>{if(!friends[f])return;const list=[];let last='';snap.forEach(m=>{const d=m.val();list.push([d.text,d.from===id?1:0]);if(d.from!==id)last=m.key});
 save('cloud-'+f,list);if(last>load('seen-'+f,'')){save('seen-'+f,last);if(cur!==f){friends[f].new=true;save('friends',friends)}}render()},e=>alert('Cannot read messages: '+e.message))}
 if(window.firebase&&window.firebaseConfig&&firebaseConfig.databaseURL){firebase.initializeApp(firebaseConfig);
-firebase.auth().signInAnonymously().then(()=>{db=firebase.database();load('outbox',[]).forEach(deliver);Object.keys(friends).forEach(watch)}).catch(e=>alert('Firebase sign-in failed: '+e.message))}
+firebase.auth().signInAnonymously().then(()=>{db=firebase.database();listen();Object.keys(friends).forEach(invite);load('outbox',[]).forEach(deliver);Object.keys(friends).forEach(watch)}).catch(e=>alert('Firebase sign-in failed: '+e.message))}
 setInterval(()=>Object.keys(friends).forEach(watch),3000);
 function send(){const t=$('text').value.trim().slice(0,2000);if(!t||!cur)return;
 if(!db)return alert('Not connected to the message server yet. Check your internet and config.js.');
