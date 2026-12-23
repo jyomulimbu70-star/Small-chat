@@ -80,18 +80,27 @@ setInterval(retry,10000);
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 const canAsk=()=>'Notification' in window&&Notification.permission==='default';
 $('bell').hidden=!canAsk();
-$('bell').onclick=()=>Notification.requestPermission().then(()=>$('bell').hidden=!canAsk());
+$('bell').onclick=()=>Notification.requestPermission().then(()=>{$('bell').hidden=!canAsk();setupPush()});
 function notify(f,text){if(!('Notification' in window)||Notification.permission!=='granted'||!navigator.serviceWorker)return;
 navigator.serviceWorker.ready.then(r=>r.showNotification(friends[f]?friends[f].name:'PairChat',{body:String(text).slice(0,120),tag:f,renotify:true,icon:'icon-192.png'}))}
+// push alerts while the app is closed
+const PUSH_URL='https://pairchat-push.jyomulimbu70.workers.dev/';
+const PUSH_KEY='BNNmrFV_IM46u9i-x5JilMtMEs1gVtyQ3C3xnNUzZr2xQYU9y8eUp5nAxE3k0mE-SDWTKhYFZiKmSxtsIh3DMz8';
+let pushOn=false;
+function setupPush(){if(!db||!('Notification' in window)||Notification.permission!=='granted'||!('serviceWorker' in navigator)||!('PushManager' in window))return;
+const key=Uint8Array.from(atob(PUSH_KEY.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription().then(x=>x||r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key})))
+.then(x=>db.ref('push/'+id).set(x.endpoint)).then(()=>pushOn=true).catch(e=>alert('Closed-app alerts could not start: '+e.message))}
+function ping(f){db.ref('push/'+f).once('value').then(s=>{if(s.val())return fetch(PUSH_URL,{method:'POST',body:JSON.stringify({endpoint:s.val()})})}).catch(()=>{})}
 // saved messages (Firebase)
 let db=null;const watching={};
 const chat=f=>'chats/'+[id,f].sort().join('_');
-function deliver(m){db.ref(chat(m.f)+'/'+m.key).set({from:id,text:m.text}).then(()=>save('outbox',load('outbox',[]).filter(o=>o.key!==m.key))).catch(e=>alert('Message not saved: '+e.message))}
+function deliver(m){db.ref(chat(m.f)+'/'+m.key).set({from:id,text:m.text}).then(()=>save('outbox',load('outbox',[]).filter(o=>o.key!==m.key))).then(()=>ping(m.f)).catch(e=>alert('Message not saved: '+e.message))}
 function watch(f){if(!db||watching[f])return;const r=watching[f]=db.ref(chat(f)).limitToLast(100);
 r.on('value',snap=>{if(!friends[f])return;const list=[];let last='';snap.forEach(m=>{const d=m.val();list.push([d.text,d.from===id?1:0]);if(d.from!==id)last=m.key});
-save('cloud-'+f,list);if(last>load('seen-'+f,'')){save('seen-'+f,last);if(document.hidden||cur!==f)notify(f,list.filter(m=>!m[1]).pop()[0]);if(cur!==f){friends[f].new=true;save('friends',friends)}}render()},e=>alert('Cannot read messages: '+e.message))}
+save('cloud-'+f,list);if(last>load('seen-'+f,'')){save('seen-'+f,last);if(!pushOn&&(document.hidden||cur!==f))notify(f,list.filter(m=>!m[1]).pop()[0]);if(cur!==f){friends[f].new=true;save('friends',friends)}}render()},e=>alert('Cannot read messages: '+e.message))}
 if(window.firebase&&window.firebaseConfig&&firebaseConfig.databaseURL){firebase.initializeApp(firebaseConfig);
-firebase.auth().signInAnonymously().then(()=>{db=firebase.database();listen();Object.keys(friends).forEach(invite);load('outbox',[]).forEach(deliver);Object.keys(friends).forEach(watch)}).catch(e=>alert('Firebase sign-in failed: '+e.message))}
+firebase.auth().signInAnonymously().then(()=>{db=firebase.database();setupPush();listen();Object.keys(friends).forEach(invite);load('outbox',[]).forEach(deliver);Object.keys(friends).forEach(watch)}).catch(e=>alert('Firebase sign-in failed: '+e.message))}
 setInterval(()=>Object.keys(friends).forEach(watch),3000);
 function send(){const t=$('text').value.trim().slice(0,2000);if(!t||!cur)return;
 if(!db)return alert('Not connected to the message server yet. Check your internet and config.js.');
