@@ -24,10 +24,14 @@ p{margin:0;padding:8px 12px;border-radius:14px;background:#fff;max-width:80%;ali
 <div id="bar" hidden><div id="cats"></div><div id="grid" hidden></div><div class="row"><button id="em" aria-label="Emoji">😀</button><input id="text" placeholder="Message"><button id="send">Send</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script>
 <script>
 const $=i=>document.getElementById(i);
 // file names in the pfp folder
-const PICS=["08763f70db004b42a5a95e707477bb22~tplv-dhq7zx4c1p-video2sticker-mid.webp", "100-girlfriends-100-kanojo.gif", "1fc41fc07cdd4be2bf4d1b224cee8d87~tplv-dhq7zx4c1p-aimoji.webp", "200.jpg", "29fab9b3df3f458bab810603337a819a~tplv-dhq7zx4c1p-video2sticker-mid.webp", "2ce03f2149d44da9a63c3dcc32f29dfa~tplv-dhq7zx4c1p-video2sticker-mid.webp", "4992ffe39918222e98aa80e9994f4102.webp", "52f861ca745429e6ebfd82a93b225275.webp", "5598b9379c674f308d4bbed4c4c13b63~tplv-dhq7zx4c1p-aimoji.webp", "567099dc349c416cb23a0adf5dcef50d~tplv-dhq7zx4c1p-aimoji.webp", "6c63d58573f0474e9afec02a19294a8f~tplv-dhq7zx4c1p-video2sticker-mid.webp", "7819241382823352574.webp", "788296807d4648fc8b2c3aacbc9c45fe~tplv-dhq7zx4c1p-aimoji.webp", "809632831_18030129944853456_2993016742238173673_n.png", "825324840_18075105647727496_1752217592021404470_n.png", "964b23a0bb76b62edc5972656ee3a9f2 (1).webp", "964b23a0bb76b62edc5972656ee3a9f2.webp", "Screenshot 2026-11-02 190939.png", "Screenshot 2026-11-02 191047.png", "a00ded190a5e462594f9f9adeac040fb~tplv-dhq7zx4c1p-full.webp", "a62fb2f7966343c59fa160a9bd257b87~tplv-dhq7zx4c1p-aimoji.webp", "anime-100-kanojo (1).gif", "anime-100-kanojo.gif", "anime-anime-girl.gif", "anime-girl.gif", "anime-kubo-san.gif", "anime-lazy.gif", "anime-surprise.gif", "anime-the-ramparts-of-ice (1).gif", "anime-the-ramparts-of-ice.gif", "anime-tongue.gif", "b5a1af0631e949c095b6f768e344a15a~tplv-dhq7zx4c1p-aimoji.webp", "blue-box-ao-no-hako.gif", "bunny-throwing-ears.gif", "ce1d2a6fc7d6493da955c22e16200a2d~tplv-dhq7zx4c1p-aimoji.webp", "cover2.jpg", "cute-honey-senpai.gif", "d0dc3d75f8674f1fa8b4f5594f0b48fd~tplv-dhq7zx4c1p-full.webp", "eb9bcc6ac6184ba6ae367c4e9a6f1566~tplv-dhq7zx4c1p-video2sticker-mid.webp", "ee4350a9da3f4ddcb6183bcfd21c2abf~tplv-dhq7zx4c1p-aimoji.webp", "espeon-bemus-espeon.gif", "f2018c57cd5143ff84ee157310049b5c~tplv-dhq7zx4c1p-video2sticker-mid.webp", "ff3a14705de94eba9854d54f122a6917~tplv-dhq7zx4c1p-full.webp", "frieren-crying.jpg", "frieren-headpat.gif", "giphy (1).gif", "giphy (2).gif", "giphy (3).gif", "giphy.gif", "good-night-good.gif", "hamster-hamster-meme.gif", "i-sleep-now-cat-cat-slee.gif", "joybaiting.gif", "kimi-no-koto-ga-daidaidaidaidai-suki-na-100-nin-no-kanojo-kimi-no-koto-ga-daidaidaidaidai-suki-na-hyaku-nin-no-kanojo.gif", "love-drooling.gif", "mafumafu-manun-chan.gif", "naddy-sensei-naddy.gif", "naddy-sensei-the-100-girlfriends-who-really-really-really-really-really-love-you (1).gif", "naddy-sensei-the-100-girlfriends-who-really-really-really-really-really-love-you (2).gif", "naddy-sensei-the-100-girlfriends-who-really-really-really-really-really-love-you.gif", "pat-pat.gif", "ryo-ryo-beg.gif", "ryo-yamada-bocchi-the-rock.gif", "ryo-yamada-ryo.gif", "shirayuki-zen-wistaria.gif", "skai-skai-plead.gif", "talking-angela.gif", "the-apothecary.gif", "vash-the-stampede-trigun.gif", "vtuber-nuwa-ceres.gif"].map(n=>'pfp/'+encodeURIComponent(n));
+const PICS=["anime-girl.gif", "anime-kubo-san.gif", "anime-lazy.gif", "anime-tongue.gif", "espeon-bemus-espeon.gif", "frieren-crying.jpg", "frieren-headpat.gif", "hamster-hamster-meme.gif", "pat-pat.gif", "talking-angela.gif"].map(n=>'pfp/'+encodeURIComponent(n));
 const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let id;try{id=localStorage.getItem('pc')}catch(e){}
@@ -45,7 +49,7 @@ $('home').hidden=!!cur;$('log').hidden=$('bar').hidden=$('back').hidden=$('ren')
 $('pic').src=cur?(f.pic||gem(cur)):(me||gem(id));
 $('title').textContent=cur?f.name+(open(cur)?' • online':' • offline'):peer.open?'PairChat':'Connecting…';
 $('list').replaceChildren(...Object.entries(friends).map(([k,v])=>{const b=document.createElement('button'),i=new Image();b.className='friend';i.src=v.pic||gem(k);i.alt='';b.append(i,v.name+(open(k)?' • online':'')+(v.new?' • new message':''));b.onclick=()=>{cur=k;v.new=false;save('friends',friends);render()};return b}));
-if(cur){$('log').replaceChildren(...load('log-'+cur,[]).map(([t,mine])=>{const p=document.createElement('p');p.textContent=t;if(mine)p.className='me';return p}));$('log').scrollTop=1e9}}
+if(cur){$('log').replaceChildren(...load('log-'+cur,[]).concat(load('cloud-'+cur,[])).map(([t,mine])=>{const p=document.createElement('p');p.textContent=t;if(mine)p.className='me';return p}));$('log').scrollTop=1e9}}
 function record(f,t,mine){const l=load('log-'+f,[]);l.push([t,mine]);save('log-'+f,l.slice(-100))}
 const peer=new Peer(id);
 function use(c){const f=c.peer;if(conns[f])conns[f].close();conns[f]=c;
@@ -63,12 +67,24 @@ peer.on('error',e=>{if(e.type!='peer-unavailable')$('title').textContent='Connec
 peer.on('disconnected',()=>peer.reconnect());
 function retry(){if(peer.open)for(const f in friends)if(!open(f)&&id<f)dial(f)}
 setInterval(retry,10000);
-function send(){const t=$('text').value.trim();if(!t||!cur)return;if(!open(cur))return alert('Your friend is offline. Try again when they’re online.');conns[cur].send({type:'msg',text:t.slice(0,2000)});record(cur,t.slice(0,2000),1);$('text').value='';render()}
+// saved messages (Firebase)
+let db=null;const watching={};
+const chat=f=>'chats/'+[id,f].sort().join('_');
+function deliver(m){db.ref(chat(m.f)+'/'+m.key).set({from:id,text:m.text}).then(()=>save('outbox',load('outbox',[]).filter(o=>o.key!==m.key))).catch(e=>alert('Message not saved: '+e.message))}
+function watch(f){if(!db||watching[f])return;const r=watching[f]=db.ref(chat(f)).limitToLast(100);
+r.on('value',snap=>{if(!friends[f])return;const list=[];let last='';snap.forEach(m=>{const d=m.val();list.push([d.text,d.from===id?1:0]);if(d.from!==id)last=m.key});
+save('cloud-'+f,list);if(last>load('seen-'+f,'')){save('seen-'+f,last);if(cur!==f){friends[f].new=true;save('friends',friends)}}render()},e=>alert('Cannot read messages: '+e.message))}
+if(window.firebase&&window.firebaseConfig&&firebaseConfig.databaseURL){firebase.initializeApp(firebaseConfig);
+firebase.auth().signInAnonymously().then(()=>{db=firebase.database();load('outbox',[]).forEach(deliver);Object.keys(friends).forEach(watch)}).catch(e=>alert('Firebase sign-in failed: '+e.message))}
+setInterval(()=>Object.keys(friends).forEach(watch),3000);
+function send(){const t=$('text').value.trim().slice(0,2000);if(!t||!cur)return;
+if(!db)return alert('Not connected to the message server yet. Check your internet and config.js.');
+const m={f:cur,key:db.ref(chat(cur)).push().key,text:t};save('outbox',load('outbox',[]).concat(m));$('text').value='';deliver(m)}
 $('send').onclick=send;$('text').onkeydown=e=>{if(e.key=='Enter')send()};
 $('add').onclick=()=>add($('code').value);
 $('back').onclick=()=>{cur=null;render()};
 $('ren').onclick=()=>{const n=prompt('Name for this friend',friends[cur].name);if(n&&n.trim()){friends[cur].name=n.trim().slice(0,30);save('friends',friends);render()}};
-$('del').onclick=()=>{if(!confirm('Unpair and delete this chat?'))return;const f=cur;delete friends[f];asked.delete(f);declined.add(f);save('friends',friends);try{localStorage.removeItem('log-'+f)}catch(e){}if(conns[f])conns[f].close();cur=null;render()};
+$('del').onclick=()=>{if(!confirm('Unpair and delete this chat?'))return;const f=cur;delete friends[f];if(watching[f]){watching[f].off();delete watching[f]}try{localStorage.removeItem('cloud-'+f)}catch(e){}asked.delete(f);declined.add(f);save('friends',friends);try{localStorage.removeItem('log-'+f)}catch(e){}if(conns[f])conns[f].close();cur=null;render()};
 $('pic').onclick=()=>{if(!cur)$('file').click()};
 $('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const b=await createImageBitmap(f),s=Math.min(b.width,b.height),c=document.createElement('canvas');c.width=c.height=96;c.getContext('2d').drawImage(b,(b.width-s)/2,(b.height-s)/2,s,s,0,0,96,96);me=c.toDataURL('image/jpeg',.8);save('me',me);for(const k in conns)if(open(k)&&friends[k])conns[k].send(hello());render()}catch(x){alert('That picture couldn’t be opened.')}};
 const C={'😀':[[0x1F600,0x1F64F],[0x1F910,0x1F92F],[0x1F970,0x1F97A]],'👋':[[0x1F440,0x1F4AA],[0x1F9D0,0x1F9DF]],'🐶':[[0x1F300,0x1F344],[0x1F400,0x1F43F],[0x1F980,0x1F9AE]],'🍕':[[0x1F345,0x1F37F],[0x1F950,0x1F96F]],'⚽':[[0x1F380,0x1F3FA]],'🚗':[[0x1F680,0x1F6C5]],'💡':[[0x1F4AB,0x1F53D]],'✨':[[0x2600,0x27BF]]};
